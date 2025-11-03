@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using AutoMapper;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.DTOs.Export;
@@ -10,58 +11,86 @@ namespace Server.Controllers
     public class ExportController : ControllerBase
     {
         private readonly IAppDbContext _context;
+        private readonly IMapper _mapper;
 
-        public ExportController(IAppDbContext context)
+        public ExportController(IAppDbContext context, IMapper mapper)
         {
             _context = context;
+            _mapper = mapper;
         }
 
         [HttpGet("alunos-completos")]
-        public async Task<IActionResult> Exportar()
+        public async Task<IActionResult> GetAlunosCompletos()
         {
+            // Carrega todas as relações explicitamente
             var alunos = await _context.Alunos
                 .Include(a => a.HistoricosEscolares)
                     .ThenInclude(h => h.ItensHistorico)
-                    .ThenInclude(i => i.Disciplina)
+                        .ThenInclude(i => i.Disciplina)
                 .Include(a => a.Questionarios)
                     .ThenInclude(q => q.ItemQuestionarios)
-                    .ThenInclude(iq => iq.Pergunta)
+                        .ThenInclude(iq => iq.Pergunta)
+                .Include(a => a.Questionarios)
+                    .ThenInclude(q => q.ItemQuestionarios)
+                        .ThenInclude(iq => iq.Opcao)
+                .AsNoTracking()
                 .ToListAsync();
 
-            var export = alunos.Select(a => new AlunoExportDto
+            var result = alunos.Select(a => new
             {
-                Id = a.Id,
-                Nome = a.Nome,
-                Email = a.Email,
-                Cidade = a.Cidade,
-                DataNascimento = a.DataNascimento,
-                HistoricosEscolares = a.HistoricosEscolares.Select(h => new HistoricoExportDto
+                id = a.Id,
+                nome = a.Nome,
+                email = a.Email,
+                cidade = a.Cidade,
+                dataNascimento = a.DataNascimento,
+                historicosEscolares = a.HistoricosEscolares.Select(h => new
                 {
-                    Id = h.Id,
-                    Serie = h.Serie,
-                    Ano = h.Ano.Year,
-                    Itens = h.ItensHistorico.Select(i => new ItemHistoricoExportDto
+                    id = h.Id,
+                    serie = h.Serie,
+                    ano = h.Ano.Year,
+                    itens = h.ItensHistorico.Select(i => new
                     {
-                        Disciplina = i.Disciplina.Nome,
-                        AreaConhecimento = i.Disciplina.AreaConhecimento,
-                        Nota = i.Nota,
-                        Frequencia = i.Frequencia
-                    }).ToList()
-                }).ToList(),
-                Questionarios = a.Questionarios.Select(q => new QuestionarioExportDto
+                        disciplina = i.Disciplina.Nome,
+                        areaConhecimento = i.Disciplina.AreaConhecimento,
+                        nota = i.Nota,
+                        frequencia = i.Frequencia
+                    })
+                }),
+                questionarios = a.Questionarios.Select(q => new
                 {
-                    Tipo = q.Tipo,
-                    Nome = q.Nome,
-                    Itens = q.ItemQuestionarios.Select(iq => new ItemQuestionarioExportDto
+                    tipo = q.Tipo,
+                    nome = q.Nome,
+                    itens = q.ItemQuestionarios.Select(iq => new
                     {
-                        Pergunta = iq.Pergunta.Titulo,
-                        Resposta = iq.Opcao?.Descricao ?? iq.RespostaTexto,
-                        Valor = iq.RespostaValor
-                    }).ToList()
-                }).ToList()
-            }).ToList();
+                        pergunta = iq.Pergunta.Titulo,
+                        resposta = iq.Opcao != null ? iq.Opcao.Descricao : iq.RespostaTexto,
+                        valor = iq.RespostaValor
+                    })
+                })
+            });
 
-            return Ok(export);
+            return Ok(result);
+        }
+
+        [HttpGet("alunos-detalhados")]
+        public async Task<ActionResult<List<AlunoExportDto>>> GetAlunosDetalhados()
+        {
+            // AsNoTracking + projeção via AutoMapper evita ciclos e overfetch
+            var alunos = await _context.Alunos
+                .AsNoTracking()
+                .Include(a => a.HistoricosEscolares)
+                    .ThenInclude(h => h.ItensHistorico)
+                        .ThenInclude(ih => ih.Disciplina)
+                .Include(a => a.Questionarios)
+                    .ThenInclude(q => q.ItemQuestionarios)
+                        .ThenInclude(iq => iq.Pergunta)
+                .Include(a => a.Questionarios)
+                    .ThenInclude(q => q.ItemQuestionarios)
+                        .ThenInclude(iq => iq.Opcao)
+                .ToListAsync();
+
+            var dto = _mapper.Map<List<AlunoExportDto>>(alunos);
+            return Ok(dto);
         }
     }
 }

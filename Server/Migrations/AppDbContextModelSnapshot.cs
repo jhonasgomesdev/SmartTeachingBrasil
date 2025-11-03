@@ -163,7 +163,6 @@ namespace Server.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("RespostaTexto")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<int?>("RespostaValor")

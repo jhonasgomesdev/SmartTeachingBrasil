@@ -14,7 +14,7 @@
         public Opcao Opcao { get; set; }
 
         
-        public string RespostaTexto { get; set; }
+        public string? RespostaTexto { get; set; }
         public int? RespostaValor { get; set; }
     }
 }
