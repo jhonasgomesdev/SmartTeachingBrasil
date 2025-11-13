@@ -26,6 +26,18 @@ namespace Server.Mapper
             CreateMap<ItemQuestionario, ItemQuestionarioExportDto>()
                 .ForMember(d => d.Pergunta, opt => opt.MapFrom(i => i.Pergunta.Titulo))
                 .ForMember(d => d.DataResposta, opt => opt.MapFrom(i => i.DataResposta));
+
+            CreateMap<Pergunta, PerguntaExportDto>();
+            CreateMap<Opcao, OpcaoExportDto>();
+
+            CreateMap<ItemQuestionario, ItemQuestionarioExportDto>()
+                .ForMember(d => d.Pergunta, opt => opt.MapFrom(i => i.Pergunta))
+                .ForMember(d => d.Opcao, opt => opt.MapFrom(i => i.Opcao))
+                .ForMember(d => d.DataResposta, opt => opt.MapFrom(i => i.DataResposta))
+                .ForMember(d => d.RespostaTexto, opt => opt.MapFrom(i => i.RespostaTexto))
+                .ForMember(d => d.RespostaValor, opt => opt.MapFrom(i => i.RespostaValor))
+                .ForMember(d => d.Sequencial, opt => opt.MapFrom(i => i.Sequencial));
+
         }
     }
 }

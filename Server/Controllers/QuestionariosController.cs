@@ -20,7 +20,7 @@ namespace Server.Controllers
             _logger = logger;
         }
 
-        [HttpPost]
+        // ✅ Corrigido: havia duplicidade [HttpPost]
         [HttpPost]
         public async Task<ActionResult<QuestionarioResponseDto>> Create(QuestionarioCreateDto dto)
         {
@@ -32,7 +32,7 @@ namespace Server.Controllers
                 return NotFound($"Aluno com ID {dto.AlunoId} não encontrado.");
             }
 
-            // 2️⃣ Criação do questionário
+            // 2️⃣ Criação do questionário (aceita null em AlunoId)
             var questionario = new Questionario
             {
                 AlunoId = dto.AlunoId,
@@ -55,24 +55,21 @@ namespace Server.Controllers
                 Nome = questionario.Nome,
                 Tipo = questionario.Tipo,
                 Descricao = questionario.Descricao,
-                AlunoId = questionario.AlunoId,
+                AlunoId = questionario.AlunoId ?? 0,
                 DataCriacao = DateTime.UtcNow,
                 Perguntas = new List<PerguntaDto>()
             };
 
             // 4️⃣ Retorno RESTful com Location Header
-            return CreatedAtAction(
-                nameof(GetCompleto), // método que retorna o questionário completo
-                new { id = questionario.Id },
-                response
-            );
+            return CreatedAtAction(nameof(GetCompleto), new { id = questionario.Id }, response);
         }
 
         [HttpGet("aluno/{alunoId}")]
         public async Task<ActionResult<List<QuestionarioResponseDto>>> GetByAluno(int alunoId)
         {
+            // ✅ Corrigido: evita comparar nullables diretamente
             var questionarios = await _context.Questionarios
-                .Where(q => q.AlunoId == alunoId)
+                .Where(q => q.AlunoId.HasValue && q.AlunoId.Value == alunoId)
                 .Include(q => q.ItemQuestionarios)
                 .ToListAsync();
 
@@ -82,7 +79,7 @@ namespace Server.Controllers
                 Nome = q.Nome,
                 Tipo = q.Tipo,
                 Descricao = q.Descricao,
-                AlunoId = q.AlunoId,
+                AlunoId = q.AlunoId ?? 0,
                 DataCriacao = DateTime.Now,
                 Perguntas = new List<PerguntaDto>()
             }).ToList();
@@ -110,7 +107,7 @@ namespace Server.Controllers
                 Nome = questionario.Nome,
                 Tipo = questionario.Tipo,
                 Descricao = questionario.Descricao,
-                AlunoId = questionario.AlunoId,
+                AlunoId = questionario.AlunoId ?? 0,
                 DataCriacao = DateTime.Now,
                 Perguntas = perguntas.Select(p => new PerguntaDto
                 {
@@ -176,4 +173,3 @@ namespace Server.Controllers
         }
     }
 }
-

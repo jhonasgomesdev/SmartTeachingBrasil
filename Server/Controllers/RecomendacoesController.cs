@@ -4,6 +4,7 @@ using Server.Data;
 using Server.DTOs;
 using Server.Models;
 using Server.Services;
+using Server.Utils;
 
 namespace Server.Controllers
 {
@@ -36,47 +37,26 @@ namespace Server.Controllers
             if (aluno == null)
                 return NotFound($"Aluno com ID {alunoId} não encontrado.");
 
-            // ✅ 1️⃣ Calcular métricas básicas do aluno
-            var todasDisciplinas = aluno.HistoricosEscolares
-                .SelectMany(h => h.ItensHistorico)
-                .ToList();
+            // ✅ Agora chamando corretamente os métodos estáticos
+            var (mediaExatas, mediaHumanas, mediaBiologicas) = AlunoMetricsHelper.CalcularMediasPorArea(aluno);
+            var (perfilMbti, perfilVocacional) = AlunoMetricsHelper.CalcularPerfis(aluno);
 
-            if (!todasDisciplinas.Any())
-                return BadRequest("O aluno não possui histórico escolar suficiente para análise preditiva.");
+            var recomendacoesModelo = await _predService.PredictAsync(
+                aluno.Id,
+                mediaExatas, mediaHumanas, mediaBiologicas,
+                perfilMbti, perfilVocacional
+            );
 
-            double mediaNota = (double)todasDisciplinas.Average(i => i.Nota);
-            int qtdDisciplinas = todasDisciplinas.Count();
 
-            // ✅ 2️⃣ Chamar predição no serviço FastAPI
-            var (label, probability) = await _predService.PredictAsync(mediaNota, qtdDisciplinas);
+            // Se o modelo retornou algo, usamos ele. Caso contrário, caímos no serviço padrão.
+            var recomendacoes = recomendacoesModelo?.Any() == true
+                ? recomendacoesModelo
+                : await _recomendacaoService.GerarRecomendacoesAsync(aluno);
 
-            // ✅ 3️⃣ Log (opcional) — importante pra validar integração
-            Console.WriteLine($"Predição IA -> Label: {label}, Probabilidade: {probability:P2}");
-
-            // ✅ 4️⃣ Usar resultado da IA na recomendação
-            // Você pode, por exemplo, ajustar o peso das recomendações
-            var recomendacoes = await _recomendacaoService.GerarRecomendacoesAsync(aluno);
-
-            // Exemplo: ponderar pelo resultado do modelo (ajuste adaptável)
-            foreach (var curso in recomendacoes)
-            {
-                // se o label for "Exatas", e o curso pertencer à área Exatas,
-                // aumentamos a pontuação base (simples, mas eficaz)
-                if (label == 0 && curso.Area == "Exatas")
-                    curso.Score *= (1 + probability); // reforça recomendação
-                else if (label == 1 && curso.Area == "Humanas")
-                    curso.Score *= (1 + probability);
-                else
-                    curso.Score *= (1 - probability / 2); // penaliza um pouco
-            }
-
-            // ✅ 5️⃣ Retornar resposta com IA integrada
             return Ok(new RecomendacaoResponseDto
             {
                 AlunoId = alunoId,
-                CursosRecomendados = recomendacoes
-                    .OrderByDescending(c => c.Score)
-                    .ToList(),
+                CursosRecomendados = recomendacoes,
                 DataRecomendacao = DateTime.UtcNow
             });
         }

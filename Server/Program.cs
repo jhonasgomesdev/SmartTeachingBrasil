@@ -22,10 +22,16 @@ builder.Services.AddHttpClient<PredictionService>(client => {
     client.BaseAddress = new Uri("http://localhost:8001");
 });
 
+builder.Services.AddDbContext<OlapDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("OlapConnection")));
+
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
+
+builder.Services.AddScoped<IOlapDbContext>(provider => provider.GetRequiredService<OlapDbContext>());
 
 builder.Services.AddScoped<IRecomendacaoService, RecomendacaoService>();
 
@@ -48,7 +54,9 @@ using (var scope = app.Services.CreateScope())
 
         context.Database.Migrate();
 
-        SeedData.Initialize(context);
+        await SeedQuestionarios.SeedAsync(context);
+        await SeedData.Initialize(context);
+        await SeedBalanceadaMBTI.ApplyAsync(context);
 
         logger.LogInformation("Banco de dados criado com sucesso!");
     }

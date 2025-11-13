@@ -240,7 +240,7 @@ namespace Server.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("AlunoId")
+                    b.Property<int?>("AlunoId")
                         .HasColumnType("integer");
 
                     b.Property<string>("Descricao")
@@ -332,9 +332,7 @@ namespace Server.Migrations
                 {
                     b.HasOne("Server.Models.Aluno", "Aluno")
                         .WithMany("Questionarios")
-                        .HasForeignKey("AlunoId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("AlunoId");
 
                     b.Navigation("Aluno");
                 });

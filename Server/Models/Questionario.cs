@@ -7,7 +7,7 @@
         public string Tipo { get; set; }
         public string Descricao { get; set; }
 
-        public int AlunoId { get; set; }
+        public int? AlunoId { get; set; }
         public Aluno Aluno { get; set; }
         public ICollection<ItemQuestionario> ItemQuestionarios { get; set; }
     }
